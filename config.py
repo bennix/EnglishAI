@@ -19,7 +19,7 @@ class Config:
     UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'static', 'audio')
 
     # Zenmux API 配置
-    ZENMUX_API_KEY = "Your Zenmux API Key Here"
+    ZENMUX_API_KEY = os.environ.get('ZENMUX_API_KEY') or "your_zenmux_api_key_here"
     ZENMUX_BASE_URL = "https://zenmux.ai/api/v1"
 
     # OpenAI API 配置 (可选，现已使用免费的 Edge TTS)
