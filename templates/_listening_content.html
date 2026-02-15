@@ -1,0 +1,81 @@
+{% if error %}
+<div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle"></i> {{ error }}
+</div>
+{% endif %}
+
+<!-- 练习模式 -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="card-title">听力材料</h5>
+
+        {% if audio_path %}
+        <!-- 音频播放器 -->
+        <div class="text-center my-4">
+            <audio controls class="w-100" style="max-width: 600px;">
+                <source src="{{ url_for('static', filename=audio_path) }}" type="audio/wav">
+                您的浏览器不支持音频播放
+            </audio>
+        </div>
+        {% endif %}
+
+        <!-- 对话文本（折叠） -->
+        <div class="accordion mb-3" id="transcriptAccordion">
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#transcript">
+                        <i class="bi bi-file-text"></i> 查看文本（建议先听音频再查看）
+                    </button>
+                </h2>
+                <div id="transcript" class="accordion-collapse collapse" data-bs-parent="#transcriptAccordion">
+                    <div class="accordion-body">
+                        <pre class="bg-light p-3 rounded">{{ dialogue }}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 问题 -->
+{% if questions %}
+<form method="POST" class="needs-validation" novalidate>
+    {% for q in questions %}
+    {% set question_idx = loop.index0 %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h6 class="card-subtitle mb-3 text-muted">第 {{ loop.index }} 题</h6>
+            <p class="fw-bold">{{ q.question }}</p>
+
+            {% if q.options %}
+            {% for option in q.options %}
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="answer_{{ question_idx }}" value="{{ option[0] }}"
+                    id="q{{ question_idx }}_opt{{ loop.index }}" required>
+                <label class="form-check-label" for="q{{ question_idx }}_opt{{ loop.index }}">
+                    {{ option }}
+                </label>
+            </div>
+            {% endfor %}
+            {% else %}
+            <input type="text" class="form-control" name="answer_{{ question_idx }}" placeholder="请输入答案" required>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="d-grid gap-2 d-md-flex justify-content-md-between">
+        <a href="{{ url_for('listening') }}" class="btn btn-secondary">
+            <i class="bi bi-arrow-clockwise"></i> 生成新题目
+        </a>
+        <button type="submit" class="btn btn-primary btn-lg">
+            <i class="bi bi-check-circle"></i> 提交答案
+        </button>
+    </div>
+</form>
+{% else %}
+<div class="alert alert-warning">
+    题目生成失败，请刷新重试
+</div>
+{% endif %}

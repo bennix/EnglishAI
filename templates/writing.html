@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}写作批改 - 中考英语助手{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-10 mx-auto">
+        <h2 class="mb-4">
+            <i class="bi bi-pencil text-warning"></i> 写作批改
+        </h2>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            <i class="bi bi-exclamation-triangle"></i> {{ error }}
+        </div>
+        {% endif %}
+
+        {% if loading %}
+        <!-- 1. 加载模式: 显示 Spinner，JS 会填充 content-container -->
+        <div id="loading-spinner" class="text-center my-5">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-3 text-muted">正在为你生成专属作文题目...</p>
+            <p class="small text-muted">Based on Middle School Topics</p>
+        </div>
+        <div id="content-container"></div>
+
+        {% elif not evaluation %}
+        <!-- 2. 写作模式 (非 Loading, 且无结果): 显示题目和表单 -->
+        <!-- 这种情况可能在直接进入页面且非 api 模式下发生，或者由 JS 填充后并不直接使用这块 HTML (JS 填充的是 partial) -->
+        <!-- 为了兼容 JS 填充前的状态，这里可以留空或者放默认内容，但主要是 loading=True 会覆盖这里 -->
+        <div class="alert alert-info">
+            正在准备写作环境...
+        </div>
+
+        {% else %}
+        <!-- 3. 结果模式: 显示评估报告 -->
+
+        <!-- 作文原文 -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">题目与原文</h5>
+            </div>
+            <div class="card-body">
+                {% if prompt %}
+                <h5 class="card-title text-primary">{{ prompt.title }}</h5>
+                <div class="mb-3 text-muted small">
+                    {{ prompt.instruction | md | safe }}
+                </div>
+                {% endif %}
+                <hr>
+                <h6>你的作文：</h6>
+                <pre class="bg-light p-3 rounded essay-text">{{ essay }}</pre>
+            </div>
+        </div>
+
+        <!-- 评估报告 -->
+        <div class="card shadow-sm border-primary h-100 mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-clipboard-check"></i> 评估报告</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <h2
+                        class="display-4 fw-bold {{ 'text-success' if evaluation.total_score >= 12 else 'text-warning' }}">
+                        {{ evaluation.total_score }} <span class="fs-4 text-muted">/ 20</span>
+                    </h2>
+                </div>
+
+                <!-- 维度评分 -->
+                <div class="row mb-4 text-center">
+                    <div class="col-custom mb-2">
+                        <div class="p-2 border rounded">
+                            <div class="small text-muted">切题 (Task)</div>
+                            <div class="fw-bold">{{ evaluation.get('task_fulfillment', {}).get('score', '-') }}/5</div>
+                        </div>
+                    </div>
+                    <div class="col-custom mb-2">
+                        <div class="p-2 border rounded">
+                            <div class="small text-muted">内容 (Content)</div>
+                            <div class="fw-bold">{{ evaluation.content.score }}/5</div>
+                        </div>
+                    </div>
+                    <div class="col-custom mb-2">
+                        <div class="p-2 border rounded">
+                            <div class="small text-muted">结构 (Struct)</div>
+                            <div class="fw-bold">{{ evaluation.structure.score }}/5</div>
+                        </div>
+                    </div>
+                    <div class="col-custom mb-2">
+                        <div class="p-2 border rounded">
+                            <div class="small text-muted">语法 (Grammar)</div>
+                            <div class="fw-bold">{{ evaluation.grammar.score }}/5</div>
+                        </div>
+                    </div>
+                    <div class="col-custom mb-2">
+                        <div class="p-2 border rounded">
+                            <div class="small text-muted">词汇 (Vocab)</div>
+                            <div class="fw-bold">{{ evaluation.vocabulary.score }}/5</div>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    .col-custom {
+                        width: 20%;
+                        float: left;
+                    }
+
+                    @media (max-width: 768px) {
+                        .col-custom {
+                            width: 33.33%;
+                        }
+                    }
+                </style>
+
+                <!-- 详细点评 -->
+                {% if evaluation.get('task_fulfillment', {}).get('feedback') %}
+                <div class="alert alert-info mb-3">
+                    <strong><i class="bi bi-check-circle"></i> 切题点评：</strong> {{ evaluation.task_fulfillment.feedback }}
+                </div>
+                {% endif %}
+
+                <h6 class="fw-bold">点评与建议：</h6>
+                <ul class="list-group list-group-flush mb-4">
+                    {% for suggestion in evaluation.suggestions %}
+                    <li class="list-group-item"><i class="bi bi-caret-right-fill text-primary"></i> {{ suggestion }}
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <!-- 纠错 -->
+                {% if evaluation.corrected_errors %}
+                <h6 class="fw-bold">纠错：</h6>
+                <div class="accordion" id="errorsAccordion">
+                    {% for error in evaluation.corrected_errors %}
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="heading{{ loop.index }}">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapse{{ loop.index }}">
+                                <span class="text-danger me-2"><s>{{ error.original }}</s></span>
+                                <i class="bi bi-arrow-right me-2"></i>
+                                <span class="text-success">{{ error.corrected }}</span>
+                            </button>
+                        </h2>
+                        <div id="collapse{{ loop.index }}" class="accordion-collapse collapse"
+                            data-bs-parent="#errorsAccordion">
+                            <div class="accordion-body small text-muted">
+                                {{ error.explanation }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="mt-4 d-grid">
+                    <a href="{{ url_for('writing') }}" class="btn btn-warning btn-lg">
+                        <i class="bi bi-pencil"></i> 再写一篇
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // 自动加载内容
+    document.addEventListener('DOMContentLoaded', function () {
+        const loadingSpinner = document.getElementById('loading-spinner');
+        if (loadingSpinner && loadingSpinner.style.display !== 'none') {
+            fetch('/writing?api=1')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.html) {
+                        document.getElementById('content-container').innerHTML = data.html;
+                        loadingSpinner.style.display = 'none';
+
+                        // 初始化字数统计（因为内容是动态加载的）
+                        const textarea = document.getElementById('essay');
+                        const countDisplay = document.getElementById('word-count');
+
+                        if (textarea && countDisplay) {
+                            function updateCount() {
+                                const text = textarea.value.trim();
+                                const words = text ? text.split(/\s+/).length : 0;
+                                countDisplay.textContent = words + ' words';
+
+                                if (words < 80) countDisplay.className = 'text-muted small';
+                                else if (words > 120) countDisplay.className = 'text-warning small';
+                                else countDisplay.className = 'text-success small fw-bold';
+                            }
+
+                            textarea.addEventListener('input', updateCount);
+                            updateCount();
+                        }
+
+                        // 重新绑定表单验证
+                        var forms = document.querySelectorAll('.needs-validation')
+                        Array.prototype.slice.call(forms).forEach(function (form) {
+                            form.addEventListener('submit', function (event) {
+                                if (!form.checkValidity()) {
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                }
+                                form.classList.add('was-validated')
+                            }, false)
+                        })
+
+                    } else if (data.error) {
+                        document.getElementById('content-container').innerHTML =
+                            '<div class="alert alert-danger">' + data.error + '</div>';
+                        loadingSpinner.style.display = 'none';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('content-container').innerHTML =
+                        '<div class="alert alert-danger">内容加载失败，请刷新重试。</div>';
+                    loadingSpinner.style.display = 'none';
+                });
+        }
+    });
+
+    // 字数统计 (用于非异步加载情况或提交后)
+    (function () {
+        const textarea = document.getElementById('essay');
+        const countDisplay = document.getElementById('word-count');
+
+        if (textarea && countDisplay) {
+            function updateCount() {
+                const text = textarea.value.trim();
+                const words = text ? text.split(/\s+/).length : 0;
+                countDisplay.textContent = words + ' words';
+
+                if (words < 80) countDisplay.className = 'text-muted small';
+                else if (words > 120) countDisplay.className = 'text-warning small';
+                else countDisplay.className = 'text-success small fw-bold';
+            }
+
+            textarea.addEventListener('input', updateCount);
+            updateCount();
+        }
+    })();
+</script>
+<style>
+    .essay-text {
+        white-space: pre-wrap;
+        line-height: 1.8;
+        font-size: 15px;
+    }
+</style>
+{% endblock %}

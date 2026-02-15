@@ -1,0 +1,65 @@
+{% if error %}
+<div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle"></i> {{ error }}
+</div>
+{% endif %}
+
+<!-- 文章 -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0">{{ title or '阅读文章' }}</h5>
+    </div>
+    <div class="card-body">
+        <div class="passage-text">
+            {{ passage | safe }}
+        </div>
+    </div>
+</div>
+
+<!-- 练习模式 -->
+<form method="POST" class="needs-validation" novalidate>
+    <h4 class="mb-3">请回答以下问题：</h4>
+
+    {% for q in questions %}
+    {% set question_idx = loop.index0 %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h6 class="card-subtitle mb-3 text-muted">
+                第 {{ loop.index }} 题
+                {% if q.type == 'choice' %}
+                <span class="badge bg-primary">单选题</span>
+                {% else %}
+                <span class="badge bg-warning">简答题</span>
+                {% endif %}
+            </h6>
+            <p class="fw-bold">{{ q.question }}</p>
+
+            {% if q.type == 'choice' and q.options %}
+            <!-- 单选题 -->
+            {% for option in q.options %}
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="answer_{{ question_idx }}" value="{{ option[0] }}"
+                    id="q{{ question_idx }}_opt{{ loop.index0 }}" required>
+                <label class="form-check-label" for="q{{ question_idx }}_opt{{ loop.index0 }}">
+                    {{ option }}
+                </label>
+            </div>
+            {% endfor %}
+            {% else %}
+            <!-- 简答题 -->
+            <textarea class="form-control" name="answer_{{ question_idx }}" rows="3" placeholder="请输入你的答案..."
+                required></textarea>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="d-grid gap-2 d-md-flex justify-content-md-between">
+        <a href="{{ url_for('reading') }}" class="btn btn-secondary">
+            <i class="bi bi-arrow-clockwise"></i> 生成新文章
+        </a>
+        <button type="submit" class="btn btn-info btn-lg">
+            <i class="bi bi-check-circle"></i> 提交答案
+        </button>
+    </div>
+</form>

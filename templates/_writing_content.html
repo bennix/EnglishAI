@@ -1,0 +1,91 @@
+{% if error %}
+<div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle"></i> {{ error }}
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- 左侧：题目要求 -->
+    <div class="col-md-5 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-pencil-square"></i> 作文题目
+                    {% if prompt and prompt.category %}
+                    <span class="badge bg-light text-primary float-end" style="font-size: 0.8em;">{{ prompt.category
+                        }}</span>
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if prompt %}
+                <h4 class="card-title text-primary mb-3">{{ prompt.title }}</h4>
+                <div class="card-text instruction-text bg-light p-3 rounded">
+                    {{ prompt.instruction | md | safe }}
+                </div>
+                {% else %}
+                <div class="alert alert-warning">
+                    题目加载失败，请刷新页面重试。
+                </div>
+                {% endif %}
+
+                <div class="mt-4 text-center">
+                    <a href="{{ url_for('writing') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-arrow-clockwise"></i> 换一个题目
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：写作区域 -->
+    <div class="col-md-7 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title mb-3">你的作文</h5>
+
+                <form method="POST" class="flex-grow-1 d-flex flex-column needs-validation" novalidate>
+                    <div class="mb-3 flex-grow-1">
+                        <textarea class="form-control h-100" id="essay" name="essay"
+                            style="min-height: 300px; resize: none;" placeholder="请在此输入你的作文 (80-100 words)..."
+                            required>{{ essay }}</textarea>
+                        <div class="invalid-feedback">
+                            请输入作文内容
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span id="word-count" class="text-muted small">0 words</span>
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-send"></i> 提交批改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 字数统计
+    (function () {
+        const textarea = document.getElementById('essay');
+        const countDisplay = document.getElementById('word-count');
+
+        if (textarea && countDisplay) {
+            function updateCount() {
+                const text = textarea.value.trim();
+                const words = text ? text.split(/\s+/).length : 0;
+                countDisplay.textContent = words + ' words';
+
+                // 简单的字数颜色提示
+                if (words < 80) countDisplay.className = 'text-muted small';
+                else if (words > 120) countDisplay.className = 'text-warning small';
+                else countDisplay.className = 'text-success small fw-bold';
+            }
+
+            textarea.addEventListener('input', updateCount);
+            updateCount(); // 初始化
+        }
+    })();
+</script>
